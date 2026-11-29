@@ -1,44 +1,65 @@
 
+import {
+    db,
+    auth,
+    ref,
+    get,
+    set,
+    onValue,
+    signInWithEmailAndPassword,
+    signOut
+} from "./firebase.js";
+
 /* =========================
-   AKUN 2 GURU
+   AKUN GURU FIREBASE
 ========================= */
 
-const akunGuru = [
-    { username: "Zulfah", password: "2342", nama: "Zulfah" },
-    { username: "Shofi", password: "5679", nama: "Shofi" }
-];
+const akunFirebase = {
+    shofi: "shofinadhifahc@gmail.com"
+};
 
 let guruLogin = null;
+let siswa = [];
+let absensi = {};
+let pembayaran = [];
+
+let hentikanListener = [];
 
 /* =========================
-   DATA SISWA B1 DAN B2
+   DATA AWAL
+   Hanya digunakan jika database kosong
 ========================= */
 
 const dataAwal = [
-    {id: 1, name: "Alya Putri", className: "B1", parent: "Ibu Siti", username: "ortu", password: "1234"},
-    {id: 2, name: "Bima Pratama", className: "B1", parent: "Bapak Andi", username: "ortu2", password: "1234"},
-    {id: 3, name: "Citra Lestari", className: "B2", parent: "Ibu Rina", username: "ortu3", password: "1234"},
-    {id: 4, name: "Dafa Ramadhan", className: "B2", parent: "Bapak Rudi", username: "ortu4", password: "1234"}
+    {
+        id: 1,
+        name: "Alya Putri",
+        className: "B1",
+        parent: "Ibu Siti",
+        username: "ortu"
+    },
+    {
+        id: 2,
+        name: "Bima Pratama",
+        className: "B1",
+        parent: "Bapak Andi",
+        username: "ortu2"
+    },
+    {
+        id: 3,
+        name: "Citra Lestari",
+        className: "B2",
+        parent: "Ibu Rina",
+        username: "ortu3"
+    },
+    {
+        id: 4,
+        name: "Dafa Ramadhan",
+        className: "B2",
+        parent: "Bapak Rudi",
+        username: "ortu4"
+    }
 ];
-
-function ambilData(kunci, nilaiAwal) {
-    const data = localStorage.getItem(kunci);
-    return data ? JSON.parse(data) : nilaiAwal;
-}
-
-let siswa = ambilData("tk_siswa", dataAwal);
-let absensi = ambilData("tk_absensi", {});
-let pembayaran = ambilData("tk_pembayaran", []);
-
-/* =========================
-   SIMPAN DATA
-========================= */
-
-function simpanSemua() {
-    localStorage.setItem("tk_siswa", JSON.stringify(siswa));
-    localStorage.setItem("tk_absensi", JSON.stringify(absensi));
-    localStorage.setItem("tk_pembayaran", JSON.stringify(pembayaran));
-}
 
 /* =========================
    UTILITAS
@@ -46,7 +67,8 @@ function simpanSemua() {
 
 function tanggalHariIni() {
     const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function rupiah(angka) {
@@ -54,55 +76,169 @@ function rupiah(angka) {
         style: "currency",
         currency: "IDR",
         maximumFractionDigits: 0
-    }).format(angka);
+    }).format(Number(angka) || 0);
 }
 
 function aman(teks) {
-    return String(teks).replace(/[&<>"']/g, c => ({
-        "&":"&amp;",
-        "<":"&lt;",
-        ">":"&gt;",
-        '"':"&quot;",
-        "'":"&#39;"
+    return String(teks ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
     })[c]);
+}
+
+/* =========================
+   SIAPKAN DATABASE
+========================= */
+
+async function siapkanDatabase() {
+    const lokasiSiswa = ref(db, "sekolah/siswa");
+    const lokasiAbsensi = ref(db, "sekolah/absensi");
+    const lokasiPembayaran = ref(db, "sekolah/pembayaran");
+
+    const hasil = await Promise.all([
+        get(lokasiSiswa),
+        get(lokasiAbsensi),
+        get(lokasiPembayaran)
+    ]);
+
+    if (!hasil[0].exists()) {
+        await set(lokasiSiswa, dataAwal);
+    }
+
+    if (!hasil[1].exists()) {
+        await set(lokasiAbsensi, {});
+    }
+
+    if (!hasil[2].exists()) {
+        await set(lokasiPembayaran, []);
+    }
+}
+
+/* =========================
+   AMBIL DATA REALTIME
+========================= */
+
+function mulaiRealtime() {
+    hentikanRealtime();
+
+    const listenerSiswa = onValue(
+        ref(db, "sekolah/siswa"),
+        snapshot => {
+            siswa = snapshot.val() || [];
+
+            tampilkanSiswa();
+            perbaruiDashboard();
+        }
+    );
+
+    const listenerAbsensi = onValue(
+        ref(db, "sekolah/absensi"),
+        snapshot => {
+            absensi = snapshot.val() || {};
+
+            tampilkanAbsensi();
+            perbaruiDashboard();
+        }
+    );
+
+    const listenerPembayaran = onValue(
+        ref(db, "sekolah/pembayaran"),
+        snapshot => {
+            pembayaran = snapshot.val() || [];
+
+            tampilkanKeuangan();
+            tampilkanLaporan();
+            perbaruiDashboard();
+        }
+    );
+
+    hentikanListener.push(
+        listenerSiswa,
+        listenerAbsensi,
+        listenerPembayaran
+    );
+}
+
+function hentikanRealtime() {
+    hentikanListener.forEach(unsubscribe => unsubscribe());
+    hentikanListener = [];
+}
+
+/* =========================
+   SIMPAN DATA KE FIREBASE
+========================= */
+
+async function simpanSemua() {
+    try {
+        await Promise.all([
+            set(ref(db, "sekolah/siswa"), siswa),
+            set(ref(db, "sekolah/absensi"), absensi),
+            set(ref(db, "sekolah/pembayaran"), pembayaran)
+        ]);
+    } catch (error) {
+        console.error(error);
+        alert("Gagal menyimpan data ke Firebase.");
+    }
 }
 
 /* =========================
    LOGIN GURU
 ========================= */
 
-document.getElementById("formLoginGuru").addEventListener("submit", function(e) {
+document.getElementById("formLoginGuru").addEventListener("submit", async function(e) {
     e.preventDefault();
 
-    const username = document.getElementById("usernameGuru").value.trim();
+    const username = document
+        .getElementById("usernameGuru")
+        .value.trim().toLowerCase();
+
     const password = document.getElementById("passwordGuru").value;
 
-    const akun = akunGuru.find(item =>
-        item.username === username && item.password === password
-    );
+    const email = akunFirebase[username];
 
-    if (akun) {
-        guruLogin = akun;
+    if (!email) {
+        alert("Username guru tidak ditemukan!");
+        return;
+    }
+
+    try {
+        await signInWithEmailAndPassword(auth, email, password);
+
+        guruLogin = {
+            username: "shofi",
+            nama: "Shofi"
+        };
+
+        await siapkanDatabase();
 
         document.getElementById("loginGuru").classList.add("hidden");
         document.getElementById("websiteGuru").classList.remove("hidden");
 
-        const info = document.getElementById("infoGuru");
-        if (info) {
-            info.textContent = "👤 " + guruLogin.nama;
-        }
-
+        document.getElementById("infoGuru").textContent = "👤 Shofi";
         document.getElementById("tanggalAbsensi").value = tanggalHariIni();
 
-        perbaruiDashboard();
+        mulaiRealtime();
+
         bukaHalaman("dashboard");
 
-    } else {
-        alert("Username atau password Guru salah!");
+    } catch (error) {
+        console.error(error);
+        alert("Login gagal. Periksa password akun Firebase.");
     }
 });
 
-function logoutGuru() {
+async function logoutGuru() {
+    hentikanRealtime();
+
+    try {
+        await signOut(auth);
+    } catch (error) {
+        console.error(error);
+    }
+
     guruLogin = null;
 
     document.getElementById("websiteGuru").classList.add("hidden");
@@ -119,7 +255,11 @@ function bukaHalaman(nama) {
         el.classList.add("hidden");
     });
 
-    document.getElementById(nama).classList.remove("hidden");
+    const halaman = document.getElementById(nama);
+
+    if (!halaman) return;
+
+    halaman.classList.remove("hidden");
 
     document.querySelectorAll("#websiteGuru .menu button").forEach(el => {
         el.classList.remove("active");
@@ -139,7 +279,8 @@ function bukaHalaman(nama) {
         laporan: "Laporan"
     };
 
-    document.getElementById("judulHalaman").textContent = judul[nama];
+    document.getElementById("judulHalaman").textContent =
+        judul[nama] || "Dashboard";
 
     if (nama === "dashboard") perbaruiDashboard();
     if (nama === "siswa") tampilkanSiswa();
@@ -154,8 +295,14 @@ function bukaHalaman(nama) {
 
 function perbaruiDashboard() {
     const hariIni = absensi[tanggalHariIni()] || {};
-    const hadir = Object.values(hariIni).filter(x => x === "Hadir").length;
-    const total = pembayaran.reduce((sum, item) => sum + Number(item.jumlah), 0);
+
+    const hadir = Object.values(hariIni)
+        .filter(status => status === "Hadir").length;
+
+    const total = pembayaran.reduce(
+        (sum, item) => sum + Number(item.jumlah || 0),
+        0
+    );
 
     document.getElementById("jumlahSiswa").textContent = siswa.length;
     document.getElementById("jumlahHadir").textContent = hadir;
@@ -169,6 +316,7 @@ function perbaruiDashboard() {
 function tampilkanFormSiswa() {
     document.getElementById("formSiswa").classList.remove("hidden");
     document.getElementById("judulFormSiswa").textContent = "Tambah Siswa";
+
     document.getElementById("idSiswa").value = "";
     document.getElementById("namaSiswa").value = "";
     document.getElementById("kelasSiswa").value = "B1";
@@ -185,21 +333,20 @@ function tutupFormSiswa() {
    TAMBAH DAN EDIT SISWA
 ========================= */
 
-function simpanSiswa() {
+async function simpanSiswa() {
     const id = document.getElementById("idSiswa").value;
     const nama = document.getElementById("namaSiswa").value.trim();
     const kelas = document.getElementById("kelasSiswa").value;
     const ortu = document.getElementById("namaOrtu").value.trim();
     const username = document.getElementById("usernameOrtu").value.trim();
-    const password = document.getElementById("passwordOrtu").value.trim();
 
-    if (!nama || !ortu || !username || !password) {
-        alert("Semua kolom wajib diisi!");
+    if (!nama || !ortu || !username) {
+        alert("Nama siswa, kelas, dan data orang tua harus diisi!");
         return;
     }
 
     const usernameDipakai = siswa.some(item =>
-        item.username.toLowerCase() === username.toLowerCase() &&
+        item.username?.toLowerCase() === username.toLowerCase() &&
         String(item.id) !== id
     );
 
@@ -210,16 +357,18 @@ function simpanSiswa() {
 
     if (id) {
         const data = siswa.find(item => String(item.id) === id);
+
         if (!data) return;
 
         data.name = nama;
         data.className = kelas;
         data.parent = ortu;
         data.username = username;
-        data.password = password;
 
         pembayaran.forEach(item => {
-            if (item.siswaId === data.id) item.nama = nama;
+            if (String(item.siswaId) === String(data.id)) {
+                item.nama = nama;
+            }
         });
 
         alert("Data siswa berhasil diubah!");
@@ -230,73 +379,91 @@ function simpanSiswa() {
             name: nama,
             className: kelas,
             parent: ortu,
-            username,
-            password
+            username
         });
 
         alert("Siswa berhasil ditambahkan!");
     }
 
-    simpanSemua();
+    await simpanSemua();
+
     tampilkanSiswa();
+    tampilkanKeuangan();
     tutupFormSiswa();
     perbaruiDashboard();
 }
 
 function tampilkanSiswa() {
-    document.getElementById("tabelSiswa").innerHTML = siswa.map((item, i) => `
+    const tabel = document.getElementById("tabelSiswa");
+    const pilihan = document.getElementById("pilihSiswa");
+
+    if (!tabel || !pilihan) return;
+
+    tabel.innerHTML = siswa.map((item, i) => `
         <tr>
-            <td>${i+1}</td>
+            <td>${i + 1}</td>
             <td>${aman(item.name)}</td>
             <td>${aman(item.className)}</td>
             <td>${aman(item.parent)}</td>
             <td>${aman(item.username)}</td>
             <td>
-                <button class="edit-btn" onclick="editSiswa(${item.id})">Edit</button>
-                <button onclick="hapusSiswa(${item.id})">Hapus</button>
+                <button class="edit-btn" onclick="editSiswa(${Number(item.id)})">Edit</button>
+                <button onclick="hapusSiswa(${Number(item.id)})">Hapus</button>
             </td>
         </tr>
     `).join("");
 
-    document.getElementById("pilihSiswa").innerHTML = siswa.map(item => `
-        <option value="${item.id}">${aman(item.name)} - ${aman(item.className)}</option>
+    pilihan.innerHTML = siswa.map(item => `
+        <option value="${item.id}">
+            ${aman(item.name)} - ${aman(item.className)}
+        </option>
     `).join("");
 }
 
 function editSiswa(id) {
-    const item = siswa.find(s => s.id === id);
+    const item = siswa.find(s => String(s.id) === String(id));
+
     if (!item) return;
 
     document.getElementById("formSiswa").classList.remove("hidden");
     document.getElementById("judulFormSiswa").textContent = "Edit Data Siswa";
+
     document.getElementById("idSiswa").value = item.id;
     document.getElementById("namaSiswa").value = item.name;
     document.getElementById("kelasSiswa").value = item.className;
     document.getElementById("namaOrtu").value = item.parent;
-    document.getElementById("usernameOrtu").value = item.username;
-    document.getElementById("passwordOrtu").value = item.password;
+    document.getElementById("usernameOrtu").value = item.username || "";
+    document.getElementById("passwordOrtu").value = "";
 }
 
-function hapusSiswa(id) {
+async function hapusSiswa(id) {
     if (!confirm("Yakin ingin menghapus siswa ini?")) return;
 
-    siswa = siswa.filter(item => item.id !== id);
-    pembayaran = pembayaran.filter(item => item.siswaId !== id);
+    siswa = siswa.filter(item => String(item.id) !== String(id));
+
+    pembayaran = pembayaran.filter(
+        item => String(item.siswaId) !== String(id)
+    );
 
     Object.keys(absensi).forEach(tanggal => {
-        delete absensi[tanggal][id];
+        if (absensi[tanggal]) {
+            delete absensi[tanggal][id];
+        }
     });
 
-    simpanSemua();
+    await simpanSemua();
+
     tampilkanSiswa();
+    tampilkanKeuangan();
     perbaruiDashboard();
 }
 
 /* =========================
-   ABSENSI B1 DAN B2
+   ABSENSI
 ========================= */
 
-document.getElementById("tanggalAbsensi").addEventListener("change", tampilkanAbsensi);
+document.getElementById("tanggalAbsensi")
+    .addEventListener("change", tampilkanAbsensi);
 
 function tampilkanAbsensi() {
     const tanggal = document.getElementById("tanggalAbsensi").value;
@@ -309,32 +476,36 @@ function tampilkanAbsensi() {
         filterKelas === "semua" || item.className === filterKelas
     );
 
-    document.getElementById("tabelAbsensi").innerHTML = siswaDitampilkan.map((item, i) => {
-        const status = dataHariIni[item.id] || "Belum Diisi";
+    document.getElementById("tabelAbsensi").innerHTML =
+        siswaDitampilkan.map((item, i) => {
+            const status = dataHariIni[item.id] || "Belum Diisi";
 
-        return `
-            <tr>
-                <td>${i+1}</td>
-                <td>${aman(item.name)}</td>
-                <td>${aman(item.className)}</td>
-                <td>
-                    <select id="status-${item.id}">
-                        <option value="Hadir" ${status==="Hadir"?"selected":""}>Hadir</option>
-                        <option value="Izin" ${status==="Izin"?"selected":""}>Izin</option>
-                        <option value="Sakit" ${status==="Sakit"?"selected":""}>Sakit</option>
-                        <option value="Alfa" ${status==="Alfa"?"selected":""}>Alfa</option>
-                        <option value="Belum Diisi" ${status==="Belum Diisi"?"selected":""}>Belum Diisi</option>
-                    </select>
-                </td>
-            </tr>
-        `;
-    }).join("");
+            return `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${aman(item.name)}</td>
+                    <td>${aman(item.className)}</td>
+                    <td>
+                        <select id="status-${item.id}">
+                            <option value="Hadir" ${status === "Hadir" ? "selected" : ""}>Hadir</option>
+                            <option value="Izin" ${status === "Izin" ? "selected" : ""}>Izin</option>
+                            <option value="Sakit" ${status === "Sakit" ? "selected" : ""}>Sakit</option>
+                            <option value="Alfa" ${status === "Alfa" ? "selected" : ""}>Alfa</option>
+                            <option value="Belum Diisi" ${status === "Belum Diisi" ? "selected" : ""}>Belum Diisi</option>
+                        </select>
+                    </td>
+                </tr>
+            `;
+        }).join("");
 }
 
-function simpanAbsensi() {
+async function simpanAbsensi() {
     const tanggal = document.getElementById("tanggalAbsensi").value;
 
-    if (!tanggal) return alert("Pilih tanggal terlebih dahulu!");
+    if (!tanggal) {
+        alert("Pilih tanggal terlebih dahulu!");
+        return;
+    }
 
     if (!absensi[tanggal]) {
         absensi[tanggal] = {};
@@ -348,20 +519,19 @@ function simpanAbsensi() {
     );
 
     siswaDitampilkan.forEach(item => {
-        const elemenStatus = document.getElementById(`status-${item.id}`);
+        const elemen = document.getElementById(`status-${item.id}`);
 
-        if (!elemenStatus) return;
+        if (!elemen) return;
 
-        const status = elemenStatus.value;
-
-        if (status === "Belum Diisi") {
+        if (elemen.value === "Belum Diisi") {
             delete absensi[tanggal][item.id];
         } else {
-            absensi[tanggal][item.id] = status;
+            absensi[tanggal][item.id] = elemen.value;
         }
     });
 
-    simpanSemua();
+    await set(ref(db, "sekolah/absensi"), absensi);
+
     perbaruiDashboard();
     alert("Absensi berhasil disimpan!");
 }
@@ -370,11 +540,12 @@ function simpanAbsensi() {
    KEUANGAN
 ========================= */
 
-function simpanPembayaran() {
+async function simpanPembayaran() {
     const siswaId = Number(document.getElementById("pilihSiswa").value);
     const keterangan = document.getElementById("keteranganBayar").value.trim();
     const jumlah = Number(document.getElementById("jumlahBayar").value);
-    const anak = siswa.find(item => item.id === siswaId);
+
+    const anak = siswa.find(item => Number(item.id) === siswaId);
 
     if (!anak || !keterangan || !Number.isFinite(jumlah) || jumlah <= 0) {
         alert("Isi data pembayaran dengan benar!");
@@ -390,35 +561,45 @@ function simpanPembayaran() {
         tanggal: tanggalHariIni()
     });
 
-    simpanSemua();
-    tampilkanKeuangan();
-    perbaruiDashboard();
+    await set(ref(db, "sekolah/pembayaran"), pembayaran);
 
     document.getElementById("keteranganBayar").value = "";
     document.getElementById("jumlahBayar").value = "";
+
+    tampilkanKeuangan();
+    perbaruiDashboard();
 
     alert("Pembayaran berhasil disimpan!");
 }
 
 function tampilkanKeuangan() {
-    document.getElementById("tabelKeuangan").innerHTML = pembayaran.map((item, i) => `
+    const tabel = document.getElementById("tabelKeuangan");
+
+    if (!tabel) return;
+
+    tabel.innerHTML = pembayaran.map((item, i) => `
         <tr>
-            <td>${i+1}</td>
+            <td>${i + 1}</td>
             <td>${aman(item.nama)}</td>
             <td>${aman(item.keterangan)}</td>
             <td>${rupiah(item.jumlah)}</td>
             <td>${aman(item.tanggal)}</td>
-            <td><button onclick="hapusPembayaran(${item.id})">Hapus</button></td>
+            <td>
+                <button onclick="hapusPembayaran(${Number(item.id)})">Hapus</button>
+            </td>
         </tr>
     `).join("");
 }
 
-function hapusPembayaran(id) {
+async function hapusPembayaran(id) {
     if (!confirm("Hapus catatan pembayaran ini?")) return;
 
-    pembayaran = pembayaran.filter(item => item.id !== id);
+    pembayaran = pembayaran.filter(
+        item => String(item.id) !== String(id)
+    );
 
-    simpanSemua();
+    await set(ref(db, "sekolah/pembayaran"), pembayaran);
+
     tampilkanKeuangan();
     perbaruiDashboard();
 }
@@ -431,19 +612,41 @@ function tampilkanLaporan() {
     const hadir = Object.values(absensi[tanggalHariIni()] || {})
         .filter(status => status === "Hadir").length;
 
-    const total = pembayaran.reduce((sum, item) => sum + Number(item.jumlah), 0);
+    const total = pembayaran.reduce(
+        (sum, item) => sum + Number(item.jumlah || 0),
+        0
+    );
 
     document.getElementById("laporanSiswa").textContent = siswa.length;
     document.getElementById("laporanHadir").textContent = hadir;
     document.getElementById("laporanUang").textContent = rupiah(total);
 
-    document.getElementById("tabelLaporan").innerHTML = pembayaran.map((item, i) => `
-        <tr>
-            <td>${i+1}</td>
-            <td>${aman(item.nama)}</td>
-            <td>${aman(item.keterangan)}</td>
-            <td>${rupiah(item.jumlah)}</td>
-            <td>${aman(item.tanggal)}</td>
-        </tr>
-    `).join("");
+    document.getElementById("tabelLaporan").innerHTML =
+        pembayaran.map((item, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td>${aman(item.nama)}</td>
+                <td>${aman(item.keterangan)}</td>
+                <td>${rupiah(item.jumlah)}</td>
+                <td>${aman(item.tanggal)}</td>
+            </tr>
+        `).join("");
 }
+
+/* =========================
+   HUBUNGKAN FUNGSI KE HTML
+========================= */
+
+Object.assign(window, {
+    logoutGuru,
+    bukaHalaman,
+    tampilkanFormSiswa,
+    tutupFormSiswa,
+    simpanSiswa,
+    editSiswa,
+    hapusSiswa,
+    tampilkanAbsensi,
+    simpanAbsensi,
+    simpanPembayaran,
+    hapusPembayaran
+});

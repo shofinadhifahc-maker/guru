@@ -198,6 +198,8 @@ document.getElementById("formLoginGuru").addEventListener("submit", async functi
     const password = document.getElementById("passwordGuru").value;
 
     const email = akunFirebase[username];
+    console.log("Username:", username);
+    console.log("Email:", email);
 
     if (!email) {
         alert("Username guru tidak ditemukan!");

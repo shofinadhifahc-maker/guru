@@ -17,7 +17,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const firebaseConfig = {
-    apiKey: "AIzaSyCCaABuvxZKj5ft0BPlSah6h3k-sA2QlY",
+    apiKey: "AIzaSyCCa4ABuvxZKj5ft0BPlSah6h3k-sA2QlY",
     authDomain: "tkat-at-taufiqiyah.firebaseapp.com",
     databaseURL: "https://tkat-at-taufiqiyah-default-rtdb.asia-southeast1.firebasedatabase.app",
     projectId: "tkat-at-taufiqiyah",

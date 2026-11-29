@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Website Guru - TKAT AT-TAUFIQIYAH</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOGIN GURU -->
+<div id="loginGuru" class="login-page">
+    <div class="login-card">
+        <img src="gambar.jpg" class="login-logo" alt="Logo Sekolah">
+        <h1>TKAT AT-TAUFIQIYAH</h1>
+        <p>Portal Guru</p>
+
+        <form id="formLoginGuru">
+            <label>Username</label>
+            <input id="usernameGuru" required placeholder="Username">
+
+            <label>Password</label>
+            <input id="passwordGuru" type="password" required placeholder="Password">
+
+            <button class="btn-primary full" type="submit">
+                Login Guru
+            </button>
+        </form>
+
+    </div>
+</div>
+
+<!-- WEBSITE GURU -->
+<div id="websiteGuru" class="app-page hidden">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="gambar.jpg" alt="Logo">
+            <div>
+                <h3>TKAT</h3>
+                <small>AT-TAUFIQIYAH</small>
+            </div>
+        </div>
+
+        <nav class="menu">
+            <button onclick="bukaHalaman('dashboard')" class="active">🏠 Dashboard</button>
+            <button onclick="bukaHalaman('siswa')">👧 Data Siswa</button>
+            <button onclick="bukaHalaman('absensi')">📝 Absensi</button>
+            <button onclick="bukaHalaman('keuangan')">💰 Keuangan</button>
+            <button onclick="bukaHalaman('laporan')">📊 Laporan</button>
+        </nav>
+
+        <button class="logout-btn" onclick="logoutGuru()">Keluar</button>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h2 id="judulHalaman">Dashboard</h2>
+                <p>Website Pengelolaan Sekolah</p>
+            </div>
+
+            <div class="user-info" id="infoGuru">
+                👤 Guru
+            </div>
+        </header>
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="halaman">
+            <div class="welcome">
+                <div>
+                    <h2>Selamat Datang, Guru! 🌿</h2>
+                    <p>Kelola data sekolah dengan mudah.</p>
+                </div>
+                <img src="gambar.jpg" alt="Logo">
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <p>Total Siswa</p>
+                    <h2 id="jumlahSiswa">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Siswa Hadir Hari Ini</p>
+                    <h2 id="jumlahHadir">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Pembayaran</p>
+                    <h2 id="jumlahUang">Rp0</h2>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Informasi Sekolah</h3>
+                <p>
+                    Website ini digunakan oleh Guru 1 dan Guru 2
+                    untuk mengelola data siswa, absensi, dan keuangan
+                    TKAT AT-AT TAUFIQIYAH.
+                </p>
+                <p>
+                    <strong>Kelas tersedia:</strong> B1 dan B2.
+                </p>
+            </div>
+        </section>
+
+        <!-- DATA SISWA -->
+        <section id="siswa" class="halaman hidden">
+            <div class="panel">
+
+                <div class="section-heading">
+                    <h3>Data Siswa</h3>
+                    <button class="btn-primary" onclick="tampilkanFormSiswa()">
+                        + Tambah Siswa
+                    </button>
+                </div>
+
+                <div id="formSiswa" class="form-box hidden">
+                    <h3 id="judulFormSiswa">Tambah Siswa</h3>
+
+                    <input type="hidden" id="idSiswa">
+
+                    <label>Nama Siswa</label>
+                    <input id="namaSiswa" placeholder="Nama siswa">
+
+                    <label>Kelas</label>
+                    <select id="kelasSiswa">
+                        <option value="B1">B1</option>
+                        <option value="B2">B2</option>
+                    </select>
+
+                    <label>Nama Orang Tua</label>
+                    <input id="namaOrtu" placeholder="Nama orang tua">
+
+                    <label>Username Akun Orang Tua</label>
+                    <input id="usernameOrtu" placeholder="Username orang tua">
+
+                    <label>Password Akun Orang Tua</label>
+                    <input id="passwordOrtu" type="password" placeholder="Password orang tua">
+
+                    <button class="btn-primary" onclick="simpanSiswa()">
+                        Simpan
+                    </button>
+
+                    <button class="btn-secondary" onclick="tutupFormSiswa()">
+                        Batal
+                    </button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama</th>
+                                <th>Kelas</th>
+                                <th>Orang Tua</th>
+                                <th>Username</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tabelSiswa"></tbody>
+                    </table>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ABSENSI -->
+        <section id="absensi" class="halaman hidden">
+            <div class="panel">
+                <h3>Absensi Siswa</h3>
+
+                <label>Tanggal Absensi</label>
+                <input type="date" id="tanggalAbsensi">
+
+                <label>Filter Kelas</label>
+                <select id="filterKelasAbsensi" onchange="tampilkanAbsensi()">
+                    <option value="semua">Semua Kelas</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                </select>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama Siswa</th>
+                                <th>Kelas</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tabelAbsensi"></tbody>
+                    </table>
+                </div>
+
+                <button class="btn-primary" onclick="simpanAbsensi()">
+                    Simpan Absensi
+                </button>
+            </div>
+        </section>
+
+        <!-- KEUANGAN -->
+        <section id="keuangan" class="halaman hidden">
+            <div class="panel">
+                <h3>Keuangan Sekolah</h3>
+
+                <div class="form-box">
+                    <label>Nama Siswa</label>
+                    <select id="pilihSiswa"></select>
+
+                    <label>Keterangan Pembayaran</label>
+                    <input id="keteranganBayar" placeholder="Contoh: SPP November">
+
+                    <label>Jumlah Pembayaran</label>
+                    <input id="jumlahBayar" type="number" placeholder="Nominal pembayaran">
+
+                    <button class="btn-primary" onclick="simpanPembayaran()">
+                        Simpan Pembayaran
+                    </button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama</th>
+                                <th>Keterangan</th>
+                                <th>Jumlah</th>
+                                <th>Tanggal</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tabelKeuangan"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- LAPORAN -->
+        <section id="laporan" class="halaman hidden">
+            <div class="stats">
+                <div class="stat-card">
+                    <p>Total Siswa</p>
+                    <h2 id="laporanSiswa">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Hadir Hari Ini</p>
+                    <h2 id="laporanHadir">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Pembayaran</p>
+                    <h2 id="laporanUang">Rp0</h2>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Rekap Pembayaran</h3>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama Siswa</th>
+                                <th>Keterangan</th>
+                                <th>Jumlah</th>
+                                <th>Tanggal</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tabelLaporan"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <footer>© 2026 TKAT AT-AT TAUFIQIYAH</footer>
+
+    </main>
+</div>
+
+<script src="guru.js"></script>
+</body>
+</html>

@@ -15,7 +15,7 @@ import {
 ========================= */
 
 const akunFirebase = {
-    Shofi: "shofinadhifahc@gmail.com"
+    shofi: "shofinadhifahc@gmail.com"
 };
 
 let guruLogin = null;

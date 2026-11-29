@@ -4,8 +4,8 @@
 ========================= */
 
 const akunGuru = [
-    { username: "zulfah", password: "2342", nama: "Zulfah" },
-    { username: "shofi", password: "5679", nama: "Shofi" }
+    { username: "Zulfah", password: "2342", nama: "Zulfah" },
+    { username: "Shofi", password: "5679", nama: "Shofi" }
 ];
 
 let guruLogin = null;
